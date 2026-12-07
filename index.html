@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Угадай фильм — опрос</title>
+<style>
+  :root{
+    --bg:#0e0f14; --surface:#171922; --surface-2:#1f2230; --text:#f2f2f5; --muted:#9a9db0;
+    --accent:#ffcc4d; --ok:#3ddc84; --line:#2a2d3c; --danger:#ff6b6b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-tap-highlight-color:transparent}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+  header{padding:28px 0 8px}
+  h1{font-size:clamp(24px,6vw,36px);line-height:1.15;margin:0 0 10px;letter-spacing:-.01em}
+  h1 span{color:var(--accent)}
+  .lead{color:var(--muted);margin:0 0 18px;max-width:640px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+  label.name{display:block;font-weight:600;margin-bottom:8px}
+  input[type=text]{width:100%;font:inherit;color:var(--text);background:var(--surface-2);border:1px solid var(--line);
+    border-radius:10px;padding:12px 14px;outline:none}
+  input[type=text]:focus{border-color:var(--accent)}
+  .hint{font-size:13px;color:var(--muted);margin-top:8px}
+  .toolbar{position:sticky;top:0;z-index:5;background:linear-gradient(var(--bg) 85%,transparent);padding:12px 0 14px;margin-top:14px}
+  .tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:none;font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--line);
+    border-radius:999px;padding:8px 14px;cursor:pointer}
+  .tab[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#1a1400;font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px;padding-bottom:120px}
+  @media (max-width:420px){.grid{grid-template-columns:repeat(2,1fr);gap:10px}}
+  .film{position:relative;display:block;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer;font:inherit}
+  .poster{position:relative;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:var(--surface-2);
+    border:2px solid transparent;transition:border-color .15s, transform .15s}
+  .poster img{width:100%;height:100%;object-fit:cover;display:block;transition:filter .15s}
+  .poster .fallback{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:12px;text-align:center;
+    font-weight:700;color:var(--muted)}
+  .poster.noimg .fallback{display:flex}
+  .badge{position:absolute;left:8px;bottom:8px;right:8px;display:none;align-items:center;justify-content:center;gap:6px;
+    background:var(--ok);color:#03210f;font-weight:700;font-size:14px;border-radius:8px;padding:6px}
+  .film[aria-pressed=true] .poster{border-color:var(--ok)}
+  .film[aria-pressed=true] .poster img{filter:brightness(.75)}
+  .film[aria-pressed=true] .badge{display:flex}
+  .film:active .poster{transform:scale(.97)}
+  .film:focus-visible .poster{outline:3px solid var(--accent);outline-offset:2px}
+  .ttl{font-size:14px;font-weight:600;margin-top:6px;line-height:1.25}
+  .yr{font-size:12px;color:var(--muted)}
+  .bar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:rgba(14,15,20,.94);backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+  .bar .wrap{display:flex;align-items:center;gap:12px;padding:0}
+  .count{flex:1;font-size:15px}
+  .count b{color:var(--ok);font-size:18px}
+  .btn{font:inherit;font-weight:700;border:0;border-radius:10px;padding:12px 18px;cursor:pointer;background:var(--accent);color:#1a1400}
+  .btn.secondary{background:var(--surface-2);color:var(--text);border:1px solid var(--line)}
+  dialog{border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--text);padding:20px;
+    width:min(520px,calc(100vw - 32px))}
+  dialog::backdrop{background:rgba(0,0,0,.6)}
+  dialog h2{margin:0 0 8px;font-size:20px}
+  textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,Menlo,monospace;color:var(--text);background:var(--surface-2);
+    border:1px solid var(--line);border-radius:10px;padding:10px;resize:vertical}
+  .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .status{margin:10px 0 0;font-size:14px}
+  .status.ok{color:var(--ok)} .status.err{color:var(--danger)}
+  .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:8px 14px;
+    border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>Угадай фильм <span>по стоп-кадру</span> 🎬</h1>
+  <p class="lead">Отметьте фильмы, которые вы смотрели, и под вас соберётся список для новогодней игры.
+    Тапните по постеру, чтобы отметить, ещё раз тапните, чтобы снять отметку. Отмечайте только то, что действительно помните хотя бы примерно.</p>
+  <div class="card">
+    <label class="name" for="name">Как вас зовут?</label>
+    <input id="name" type="text" maxlength="40" autocomplete="off" placeholder="Например: Аня">
+    <div class="hint">Ответы сохраняются на этом устройстве, так что можно закрыть страницу и вернуться позже.</div>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="wrap">
+    <div class="tabs" role="group" aria-label="Фильтр">
+      <button class="tab" data-f="all" aria-pressed="true">Все</button>
+      <button class="tab" data-f="world" aria-pressed="false">Зарубежные</button>
+      <button class="tab" data-f="cartoon" aria-pressed="false">Мультфильмы</button>
+      <button class="tab" data-f="seen" aria-pressed="false">✓ Отмеченные</button>
+    </div>
+  </div>
+</div>
+
+<main class="wrap"><div class="grid" id="grid"></div></main>
+
+<div class="bar">
+  <div class="wrap">
+    <div class="count">Отмечено: <b id="cnt">0</b> из <span id="total">0</span></div>
+    <button class="btn" id="done">Готово</button>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <h2>Отправить ответы</h2>
+  <p class="status" id="sendStatus" hidden></p>
+  <p style="margin:10px 0 8px;color:var(--muted);font-size:14px">
+    Скопируйте код ниже и отправьте его организатору в Telegram:</p>
+  <textarea id="code" readonly></textarea>
+  <div class="row">
+    <button class="btn" id="copy">Скопировать</button>
+    <button class="btn secondary" id="close">Закрыть</button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script src="films.js"></script>
+<script>
+/* ======== НАСТРОЙКА ========
+   Если подключили Google-таблицу (см. google-sheet/README.md), вставьте сюда URL веб-приложения Apps Script.
+   Если оставить пустым, ответы передаются только кодом, который человек сам отправит вам в Telegram. */
+const SHEET_ENDPOINT = "";
+/* =========================== */
+
+const STORE_KEY = "guessfilm.v1";
+const FILMS = window.FILMS || [];
+const byId = new Map(FILMS.map(f => [f.id, f]));
+
+const store = {
+  load(){ try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; } },
+  save(s){ try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch {} }
+};
+const saved = store.load();
+const seen = new Set((saved.seen || []).filter(id => byId.has(id)));
+let filter = "all";
+
+const $ = s => document.querySelector(s);
+const grid = $("#grid"), nameEl = $("#name");
+nameEl.value = saved.name || "";
+$("#total").textContent = FILMS.length;
+
+function persist(){ store.save({ name: nameEl.value.trim(), seen: [...seen] }); }
+
+function render(){
+  grid.textContent = "";
+  const frag = document.createDocumentFragment();
+  for (const f of FILMS){
+    if (filter === "seen" ? !seen.has(f.id) : (filter !== "all" && f.c !== filter)) continue;
+    const b = document.createElement("button");
+    b.className = "film"; b.type = "button"; b.dataset.id = f.id;
+    b.setAttribute("aria-pressed", seen.has(f.id));
+    b.setAttribute("aria-label", `${f.t}, ${f.y}`);
+    const p = document.createElement("div"); p.className = "poster";
+    const img = document.createElement("img");
+    img.loading = "lazy"; img.decoding = "async"; img.alt = ""; img.referrerPolicy = "no-referrer";
+    img.src = f.p; img.onerror = () => { p.classList.add("noimg"); img.remove(); };
+    const fb = document.createElement("div"); fb.className = "fallback"; fb.textContent = f.t;
+    const badge = document.createElement("div"); badge.className = "badge"; badge.textContent = "✓ Смотрел(а)";
+    p.append(img, fb, badge);
+    const t = document.createElement("div"); t.className = "ttl"; t.textContent = f.t;
+    const y = document.createElement("div"); y.className = "yr"; y.textContent = f.y;
+    b.append(p, t, y);
+    frag.append(b);
+  }
+  grid.append(frag);
+  updateCount();
+}
+
+function updateCount(){ $("#cnt").textContent = seen.size; }
+
+grid.addEventListener("click", e => {
+  const b = e.target.closest(".film"); if (!b) return;
+  const id = +b.dataset.id;
+  seen.has(id) ? seen.delete(id) : seen.add(id);
+  b.setAttribute("aria-pressed", seen.has(id));
+  if (filter === "seen" && !seen.has(id)) b.remove();
+  updateCount(); persist();
+});
+
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
+  filter = t.dataset.f;
+  document.querySelectorAll(".tab").forEach(x => x.setAttribute("aria-pressed", x === t));
+  render();
+}));
+
+nameEl.addEventListener("input", persist);
+
+function cleanName(){ return nameEl.value.replace(/[|\n\r]/g, " ").trim().slice(0, 40); }
+function makeCode(){
+  const ids = [...seen].sort((a,b) => a-b).join(",");
+  return `GF1|${cleanName()}|${ids}`;
+}
+
+function toast(msg){ const t = $("#toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 1800); }
+
+$("#done").addEventListener("click", async () => {
+  if (!cleanName()){ nameEl.focus(); nameEl.scrollIntoView({behavior:"smooth", block:"center"}); toast("Сначала укажите имя"); return; }
+  if (!seen.size && !confirm("Вы не отметили ни одного фильма. Всё равно отправить?")) return;
+  const code = makeCode();
+  $("#code").value = code;
+  const st = $("#sendStatus");
+  st.hidden = true; st.className = "status";
+  $("#dlg").showModal();
+
+  if (SHEET_ENDPOINT){
+    st.hidden = false; st.textContent = "Отправляю…";
+    try {
+      // no-cors: Apps Script не отдаёт CORS-заголовки, поэтому ответ не читаем, просто отправляем
+      await fetch(SHEET_ENDPOINT, { method: "POST", mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ name: cleanName(), ids: [...seen].sort((a,b)=>a-b), code }) });
+      st.textContent = "✓ Ответы отправлены, спасибо! На всякий случай код ниже тоже можно переслать организатору.";
+      st.classList.add("ok");
+    } catch (err) {
+      st.textContent = "Не получилось отправить автоматически. Скопируйте код и пришлите его в Telegram.";
+      st.classList.add("err");
+    }
+  }
+});
+
+$("#copy").addEventListener("click", async () => {
+  const ta = $("#code");
+  try { await navigator.clipboard.writeText(ta.value); }
+  catch { ta.select(); document.execCommand("copy"); }
+  toast("Скопировано");
+});
+$("#close").addEventListener("click", () => $("#dlg").close());
+
+render();
+</script>
+</body>
+</html>
